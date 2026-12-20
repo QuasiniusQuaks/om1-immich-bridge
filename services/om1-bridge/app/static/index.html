@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OM-1 Immich Bridge</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>📷 OM-1 Immich Bridge</h1>
+        <span class="demo-badge" id="demo-badge">Demo-Modus</span>
+    </header>
+
+    <nav>
+        <button class="nav-btn active" data-tab="connection">Verbindung</button>
+        <button class="nav-btn" data-tab="downloads">Downloads</button>
+        <button class="nav-btn" data-tab="transfers">Transfers</button>
+        <button class="nav-btn" data-tab="settings">Einstellungen</button>
+    </nav>
+
+    <main>
+        <!-- Connection Tab -->
+        <section id="tab-connection" class="tab-content active">
+            <h2>Kamera-Verbindung</h2>
+
+            <div class="card">
+                <h3>Status</h3>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <span class="label">Verbindungsstatus:</span>
+                        <span id="connection-status" class="status-badge">–</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Kamera-IP:</span>
+                        <span id="camera-ip">–</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Pairing:</span>
+                        <span id="pairing-status">–</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Verbunden seit:</span>
+                        <span id="connected-since">–</span>
+                    </div>
+                </div>
+                <div id="connection-error" class="error-message" style="display:none"></div>
+            </div>
+
+            <div class="card">
+                <h3>Aktionen</h3>
+                <div class="button-group">
+                    <button id="btn-discover" class="btn btn-secondary">🔍 Kamera suchen</button>
+                    <button id="btn-connect" class="btn btn-primary">🔌 Verbinden</button>
+                    <button id="btn-disconnect" class="btn btn-danger" disabled>⏏️ Trennen</button>
+                    <button id="btn-pair" class="btn btn-secondary" disabled>🔗 Pairing</button>
+                </div>
+            </div>
+
+            <div class="card" id="discovery-results" style="display:none">
+                <h3>Gefundene Kameras</h3>
+                <div id="discovery-list"></div>
+            </div>
+        </section>
+
+        <!-- Downloads Tab -->
+        <section id="tab-downloads" class="tab-content">
+            <h2>Downloads</h2>
+
+            <div class="card">
+                <h3>Verfügbare Dateien auf der Kamera</h3>
+                <div class="button-group" style="margin-bottom: 1rem;">
+                    <button id="btn-refresh-files" class="btn btn-secondary">🔄 Aktualisieren</button>
+                    <button id="btn-download-all" class="btn btn-primary">⬇️ Alle neuen laden</button>
+                </div>
+                <div id="camera-files-list">
+                    <p class="muted">Kamera verbinden, um Dateien zu sehen.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Transfers Tab -->
+        <section id="tab-transfers" class="tab-content">
+            <h2>Transfers</h2>
+
+            <div class="card">
+                <div class="button-group" style="margin-bottom: 1rem;">
+                    <button id="btn-refresh-transfers" class="btn btn-secondary">🔄 Aktualisieren</button>
+                </div>
+                <div id="transfers-list">
+                    <p class="muted">Keine Transfers vorhanden.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Settings Tab -->
+        <section id="tab-settings" class="tab-content">
+            <h2>Einstellungen</h2>
+
+            <div class="card">
+                <h3>Kamera</h3>
+                <form id="form-camera-settings">
+                    <div class="form-group">
+                        <label for="setting-host">Kamera-IP / Host:</label>
+                        <input type="text" id="setting-host" name="om1_host" placeholder="192.168.1.50">
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-port">Port:</label>
+                        <input type="number" id="setting-port" name="om1_port" placeholder="15740">
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-mode">Modus:</label>
+                        <select id="setting-mode" name="om1_mode">
+                            <option value="pc-connection">PC Connection (PTP/IP)</option>
+                            <option value="camera-ap">Kamera-AP (OI.Share/OPC)</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Zielordner</h3>
+                <p class="muted">Erlaubte Roots: <code id="allowed-roots">–</code></p>
+                <form id="form-folder-settings">
+                    <div class="form-group">
+                        <label for="setting-photo-dir">Fotoordner:</label>
+                        <div class="input-with-button">
+                            <input type="text" id="setting-photo-dir" name="photo_dir" placeholder="/data/om1/import/fotos">
+                            <button type="button" class="btn btn-small" onclick="validateFolder('photo')">Prüfen</button>
+                        </div>
+                        <span class="field-error" id="error-photo-dir"></span>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-video-dir">Videoordner:</label>
+                        <div class="input-with-button">
+                            <input type="text" id="setting-video-dir" name="video_dir" placeholder="/data/om1/import/videos">
+                            <button type="button" class="btn btn-small" onclick="validateFolder('video')">Prüfen</button>
+                        </div>
+                        <span class="field-error" id="error-video-dir"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary">💾 Einstellungen speichern</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>System</h3>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <span class="label">Staging:</span>
+                        <code id="staging-dir">–</code>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Demo-Modus:</span>
+                        <span id="demo-mode-status">–</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>OM-1 Immich Bridge v0.1.0-demo | <a href="/docs" target="_blank">API-Docs</a></p>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

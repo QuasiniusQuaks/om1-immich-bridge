@@ -1,17 +1,22 @@
 services:
   om1-bridge:
     build: ./services/om1-bridge
+    container_name: om1-bridge
     env_file: .env
     network_mode: host
     volumes:
       - /data/om1:/data/om1
       - om1-state:/state
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
 
-# Anforderung: Immich muss /data/om1/import mit fotos und videos rekursiv
-# einlesen oder beide Unterordner einzeln überwachen. Ist-Zustand prüfen.
-# Kein immich-uploader Service erforderlich.
-# OM1_WEB_HOST=127.0.0.1 nicht ohne Authentifizierung und HTTPS auf 0.0.0.0 ändern.
+  # Demo-Modus: Simulierte Kamera, keine echte Hardware erforderlich.
+  # Für produktiven Betrieb OM1_DEMO_MODE=false setzen und echte OM-1 konfigurieren.
 
 volumes:
   om1-state:

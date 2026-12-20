@@ -1,0 +1,39 @@
+# Demo-Deployment für OM-1 Immich Bridge
+# Einfaches Deployment ohne Host-Netzwerk (für Portainer/Dockhand/etc.)
+# Verwendung: docker compose -f docker-compose.demo.yml up -d
+
+services:
+  om1-bridge:
+    build: ./services/om1-bridge
+    container_name: om1-bridge-demo
+    environment:
+      - OM1_DEMO_MODE=true
+      - OM1_WEB_HOST=0.0.0.0
+      - OM1_WEB_PORT=8080
+      - OM1_MODE=pc-connection
+      - OM1_HOST=192.168.1.50
+      - OM1_PORT=15740
+      - OM1_ALLOWED_ROOTS=/data/om1/import
+      - OM1_STAGING=/data/om1/.staging
+      - OM1_PHOTO_DIR=/data/om1/import/fotos
+      - OM1_VIDEO_DIR=/data/om1/import/videos
+      - OM1_CONFIG=/state/config.json
+      - OM1_STATE=/state/state.json
+      - LOG_LEVEL=info
+      - TZ=Europe/Berlin
+    ports:
+      - "8080:8080"
+    volumes:
+      - om1-data:/data/om1
+      - om1-state:/state
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  om1-data:
+  om1-state:
