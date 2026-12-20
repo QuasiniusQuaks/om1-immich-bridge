@@ -9,7 +9,7 @@ from fastapi.templating import Jinja2Templates
 
 from .core.config import get_settings
 from .core.state import StateManager
-from .core.camera import CameraSimulator
+from .core.om1_client import Om1CameraClient
 from .api.routes import router as api_router, init_dependencies
 
 # Configure logging
@@ -21,12 +21,12 @@ logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
-# Initialize state and camera
+# Initialize state and camera client (demo or produktiv based on OM1_DEMO_MODE)
 state_manager = StateManager(settings.OM1_CONFIG, settings.OM1_STATE)
-camera_sim = CameraSimulator(state_manager)
+camera_client = Om1CameraClient(state_manager)
 
 # Initialize API dependencies
-init_dependencies(state_manager, camera_sim)
+init_dependencies(state_manager, camera_client)
 
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("OM-1 Immich Bridge starting...")
     logger.info(f"Demo mode: {settings.OM1_DEMO_MODE}")
+    logger.info(f"Camera client: {type(camera_client._impl).__name__}")
     logger.info(f"Web interface: http://{settings.OM1_WEB_HOST}:{settings.OM1_WEB_PORT}")
     logger.info(f"Allowed roots: {settings.allowed_roots_list}")
     logger.info(f"Staging: {settings.OM1_STAGING}")

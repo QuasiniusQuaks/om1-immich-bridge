@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, FileResponse, Response
 
 from ..core.config import get_settings
 from ..core.state import StateManager
-from ..core.camera import CameraSimulator
+from ..core.om1_client import Om1CameraClient
 from ..models.schemas import (
     ConnectionRequest,
     ConnectionStatus,
@@ -28,13 +28,13 @@ router = APIRouter(prefix="/api", tags=["api"])
 
 # These will be initialized in main.py
 state_manager: Optional[StateManager] = None
-camera_sim: Optional[CameraSimulator] = None
+camera_client: Optional[Om1CameraClient] = None
 
 
-def init_dependencies(state: StateManager, camera: CameraSimulator) -> None:
-    global state_manager, camera_sim
+def init_dependencies(state: StateManager, camera: Om1CameraClient) -> None:
+    global state_manager, camera_client
     state_manager = state
-    camera_sim = camera
+    camera_client = camera
 
 
 def get_state() -> StateManager:
@@ -43,10 +43,21 @@ def get_state() -> StateManager:
     return state_manager
 
 
-def get_camera() -> CameraSimulator:
-    if camera_sim is None:
-        raise HTTPException(500, "Camera simulator not initialized")
-    return camera_sim
+def get_camera() -> Om1CameraClient:
+    if camera_client is None:
+        raise HTTPException(500, "Camera client not initialized")
+    return camera_client
+
+
+def _get_worker_status() -> str:
+    """Get the current worker status."""
+    state = get_state()
+    worker = state.get_state("worker", {})
+    if worker.get("status") == "running":
+        return "running"
+    # Check for active downloads
+    active = [t for t in state.get_transfers() if t.get("status") == "downloading"]
+    return "downloading" if active else "idle"
 
 
 def validate_path_within_roots(path: str, allowed_roots: list[str]) -> tuple[bool, str]:
@@ -79,7 +90,7 @@ async def get_status():
             "status": "running",
         },
         worker={
-            "status": "idle" if not camera_sim._downloading else "downloading",
+            "status": _get_worker_status(),
             "queued_transfers": len([t for t in state.get_transfers() if t.get("status") == "pending"]),
         },
         demo_mode=settings.OM1_DEMO_MODE,

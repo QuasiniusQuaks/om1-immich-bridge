@@ -1,9 +1,22 @@
+# OM-1 Immich Bridge — Produktiv-Deployment
+#
+# WICHTIG: Für den Produktivbetrieb mit echter OM-1:
+#   1. OM1_DEMO_MODE=false setzen (in .env oder environment)
+#   2. network_mode: host ist ERFORDERLICH für mDNS/SSDP/PTP-IP Events
+#   3. Einmalige USB-Kopplung: docker compose run --rm om1-bridge python3 -m omtether pair --slot 1
+#   4. Kamera-IP als DHCP-Reservation oder feste IP konfigurieren
+#
+# Verwendung: docker compose up -d --build
+
 services:
   om1-bridge:
     build: ./services/om1-bridge
     container_name: om1-bridge
     env_file: .env
     network_mode: host
+    # USB-Zugriff für Pairing (einmalig erforderlich)
+    # devices:
+    #   - /dev/bus/usb:/dev/bus/usb
     volumes:
       - /data/om1:/data/om1
       - om1-state:/state
@@ -14,9 +27,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-
-  # Demo-Modus: Simulierte Kamera, keine echte Hardware erforderlich.
-  # Für produktiven Betrieb OM1_DEMO_MODE=false setzen und echte OM-1 konfigurieren.
 
 volumes:
   om1-state:

@@ -9,6 +9,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY app/ ./app/
 
+# Copy vendored om-tether (pinned, MIT license — see vendor/omtether-LICENSE)
+COPY vendor/ ./vendor/
+
 # Create non-root user
 RUN useradd --create-home --uid 1000 appuser && \
     mkdir -p /data/om1/import/fotos /data/om1/import/videos /data/om1/.staging /state && \
