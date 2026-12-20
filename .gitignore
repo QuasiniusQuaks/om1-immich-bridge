@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+/data/
+/state/
+*.part
+*.log
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+dist/
+build/
+.DS_Store
+Thumbs.db

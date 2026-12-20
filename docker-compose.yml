@@ -1,0 +1,17 @@
+services:
+  om1-bridge:
+    build: ./services/om1-bridge
+    env_file: .env
+    network_mode: host
+    volumes:
+      - /data/om1:/data/om1
+      - om1-state:/state
+    restart: unless-stopped
+
+# Anforderung: Immich muss /data/om1/import mit fotos und videos rekursiv
+# einlesen oder beide Unterordner einzeln überwachen. Ist-Zustand prüfen.
+# Kein immich-uploader Service erforderlich.
+# OM1_WEB_HOST=127.0.0.1 nicht ohne Authentifizierung und HTTPS auf 0.0.0.0 ändern.
+
+volumes:
+  om1-state:
