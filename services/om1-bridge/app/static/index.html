@@ -16,6 +16,7 @@
         <button class="nav-btn active" data-tab="connection">Verbindung</button>
         <button class="nav-btn" data-tab="downloads">Downloads</button>
         <button class="nav-btn" data-tab="transfers">Transfers</button>
+        <button class="nav-btn" data-tab="files">📁 Dateien</button>
         <button class="nav-btn" data-tab="settings">Einstellungen</button>
     </nav>
 
@@ -93,6 +94,24 @@
             </div>
         </section>
 
+        <!-- Files Tab -->
+        <section id="tab-files" class="tab-content">
+            <h2>Heruntergeladene Dateien</h2>
+
+            <div class="card">
+                <div class="button-group" style="margin-bottom: 1rem;">
+                    <button id="btn-refresh-files-gallery" class="btn btn-secondary">🔄 Aktualisieren</button>
+                </div>
+                <p class="muted" style="margin-bottom: 1rem;">
+                    Fotoordner: <code id="gallery-photo-dir">–</code><br>
+                    Videoordner: <code id="gallery-video-dir">–</code>
+                </p>
+                <div id="files-gallery">
+                    <p class="muted">Keine Dateien vorhanden. Lade zuerst Dateien von der Kamera herunter.</p>
+                </div>
+            </div>
+        </section>
+
         <!-- Settings Tab -->
         <section id="tab-settings" class="tab-content">
             <h2>Einstellungen</h2>
@@ -157,6 +176,15 @@
             </div>
         </section>
     </main>
+
+    <!-- Lightbox for file preview -->
+    <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+            <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+            <div id="lightbox-media"></div>
+            <div class="lightbox-caption" id="lightbox-caption"></div>
+        </div>
+    </div>
 
     <footer>
         <p>OM-1 Immich Bridge v0.1.0-demo | <a href="/docs" target="_blank">API-Docs</a></p>
