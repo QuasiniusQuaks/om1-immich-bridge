@@ -2,7 +2,28 @@
 
 Docker-basierter Kamera-Client mit Webinterface für die OM System OM-1. Fotos und Videos werden in getrennt konfigurierbare NAS-Ordner geladen, die von der vorhandenen self-hosted Immich-Instanz automatisch eingelesen werden sollen. Die konfigurierte Ordnerüberwachung ist zu prüfen.
 
-Status: Scaffolding. Der vorgesehene erste Pfad ist ein read-only PC-Connection-Daemon auf Basis von om-tether und PTP/IP. Pairing, Download und Dauerbetrieb müssen mit der eigenen originalen OM-1 und Firmware validiert werden. Der Download abgeschlossener Videodateien ist Must-have und wird vor Bestandsimport und Produktiventwicklung als Go/No-Go getestet. Nicht gemeint sind Live View oder Remote-Videoaufnahme.
+**Status: Demo-Implementierung verfügbar.** Die Anwendung läuft im Demo-Modus mit simulierter Kamera (keine Hardware erforderlich). Webinterface, REST-API, Einstellungsverwaltung und Transfer-Tracking sind implementiert. Für den Produktivbetrieb mit echter OM-1 muss noch om-tether integriert und der Video-Download validiert werden.
+
+## Demo schnellstarten
+
+```bash
+# Einfachste Variante: Deploy-Script
+./deploy-demo.sh
+
+# Oder direkt mit Docker Compose
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+Danach ist das Webinterface unter **http://localhost:8080** erreichbar.
+
+- **Demo-Compose** (`docker-compose.demo.yml`): Für Portainer/Dockhand/etc., mit Port-Mapping `8080:8080`, ohne Host-Netzwerk
+- **Produktions-Compose** (`docker-compose.yml`): Mit `network_mode: host` für echten Kamera-Betrieb
+
+Siehe [services/om1-bridge/README.md](services/om1-bridge/README.md) für Details zur Implementierung.
+
+## Projektstatus
+
+Der vorgesehene erste Pfad ist ein read-only PC-Connection-Daemon auf Basis von om-tether und PTP/IP. Pairing, Download und Dauerbetrieb müssen mit der eigenen originalen OM-1 und Firmware validiert werden. Der Download abgeschlossener Videodateien ist Must-have und wird vor Bestandsimport und Produktiventwicklung als Go/No-Go getestet. Nicht gemeint sind Live View oder Remote-Videoaufnahme.
 
 ## Ziel
 
