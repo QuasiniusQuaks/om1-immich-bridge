@@ -1,13 +1,15 @@
 import os
 import asyncio
+import mimetypes
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, HTTPException, BackgroundTasks
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse, Response
 
 from ..core.config import get_settings
 from ..core.state import StateManager
-from ..core.camera import CameraSimulator
+from ..core.om1_client import Om1CameraClient
 from ..models.schemas import (
     ConnectionRequest,
     ConnectionStatus,
@@ -26,13 +28,13 @@ router = APIRouter(prefix="/api", tags=["api"])
 
 # These will be initialized in main.py
 state_manager: Optional[StateManager] = None
-camera_sim: Optional[CameraSimulator] = None
+camera_client: Optional[Om1CameraClient] = None
 
 
-def init_dependencies(state: StateManager, camera: CameraSimulator) -> None:
-    global state_manager, camera_sim
+def init_dependencies(state: StateManager, camera: Om1CameraClient) -> None:
+    global state_manager, camera_client
     state_manager = state
-    camera_sim = camera
+    camera_client = camera
 
 
 def get_state() -> StateManager:
@@ -41,10 +43,21 @@ def get_state() -> StateManager:
     return state_manager
 
 
-def get_camera() -> CameraSimulator:
-    if camera_sim is None:
-        raise HTTPException(500, "Camera simulator not initialized")
-    return camera_sim
+def get_camera() -> Om1CameraClient:
+    if camera_client is None:
+        raise HTTPException(500, "Camera client not initialized")
+    return camera_client
+
+
+def _get_worker_status() -> str:
+    """Get the current worker status."""
+    state = get_state()
+    worker = state.get_state("worker", {})
+    if worker.get("status") == "running":
+        return "running"
+    # Check for active downloads
+    active = [t for t in state.get_transfers() if t.get("status") == "downloading"]
+    return "downloading" if active else "idle"
 
 
 def validate_path_within_roots(path: str, allowed_roots: list[str]) -> tuple[bool, str]:
@@ -77,7 +90,7 @@ async def get_status():
             "status": "running",
         },
         worker={
-            "status": "idle" if not camera_sim._downloading else "downloading",
+            "status": _get_worker_status(),
             "queued_transfers": len([t for t in state.get_transfers() if t.get("status") == "pending"]),
         },
         demo_mode=settings.OM1_DEMO_MODE,
@@ -331,3 +344,90 @@ async def download_files(request: DownloadRequest, background_tasks: BackgroundT
 
         background_tasks.add_task(do_download_all)
         return {"message": "Download aller neuen Dateien gestartet"}
+
+
+# --- Downloaded files (gallery) ---
+
+@router.get("/files")
+async def list_downloaded_files():
+    """List all files in the photo and video target directories."""
+    state = get_state()
+    settings = get_settings()
+
+    photo_dir = Path(state.get_config("photo_dir", settings.OM1_PHOTO_DIR))
+    video_dir = Path(state.get_config("video_dir", settings.OM1_VIDEO_DIR))
+
+    files = []
+
+    for directory, file_type in [(photo_dir, "photo"), (video_dir, "video")]:
+        if not directory.exists():
+            continue
+        for f in sorted(directory.iterdir()):
+            if f.is_file() and not f.name.startswith("."):
+                stat = f.stat()
+                files.append({
+                    "name": f.name,
+                    "path": str(f),
+                    "size": stat.st_size,
+                    "type": file_type,
+                    "modified": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+                    "preview_url": f"/api/files/{file_type}/{f.name}/preview",
+                    "download_url": f"/api/files/{file_type}/{f.name}/download",
+                })
+
+    return {"files": files, "photo_dir": str(photo_dir), "video_dir": str(video_dir)}
+
+
+@router.get("/files/{file_type}/{filename}/preview")
+async def preview_file(file_type: str, filename: str):
+    """Serve a preview of a downloaded file (images inline, videos as stream)."""
+    state = get_state()
+    settings = get_settings()
+
+    if file_type == "photo":
+        base_dir = Path(state.get_config("photo_dir", settings.OM1_PHOTO_DIR))
+    elif file_type == "video":
+        base_dir = Path(state.get_config("video_dir", settings.OM1_VIDEO_DIR))
+    else:
+        raise HTTPException(400, "Ungültiger Dateityp")
+
+    # Security: prevent path traversal
+    file_path = (base_dir / filename).resolve()
+    if not str(file_path).startswith(str(base_dir.resolve())):
+        raise HTTPException(403, "Zugriff verweigert")
+
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(404, "Datei nicht gefunden")
+
+    mime_type, _ = mimetypes.guess_type(str(file_path))
+    if mime_type is None:
+        mime_type = "application/octet-stream"
+
+    # For images, serve inline. For RAW and videos, serve as download
+    if mime_type.startswith("image/") and file_path.suffix.lower() in [".jpg", ".jpeg", ".png", ".gif", ".webp"]:
+        return FileResponse(file_path, media_type=mime_type)
+    else:
+        return FileResponse(file_path, media_type=mime_type, filename=filename)
+
+
+@router.get("/files/{file_type}/{filename}/download")
+async def download_file_endpoint(file_type: str, filename: str):
+    """Download a file from the target directory."""
+    state = get_state()
+    settings = get_settings()
+
+    if file_type == "photo":
+        base_dir = Path(state.get_config("photo_dir", settings.OM1_PHOTO_DIR))
+    elif file_type == "video":
+        base_dir = Path(state.get_config("video_dir", settings.OM1_VIDEO_DIR))
+    else:
+        raise HTTPException(400, "Ungültiger Dateityp")
+
+    file_path = (base_dir / filename).resolve()
+    if not str(file_path).startswith(str(base_dir.resolve())):
+        raise HTTPException(403, "Zugriff verweigert")
+
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(404, "Datei nicht gefunden")
+
+    return FileResponse(file_path, filename=filename, media_type="application/octet-stream")

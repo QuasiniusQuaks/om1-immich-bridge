@@ -64,6 +64,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
         // Load data when switching tabs
         if (tab === 'downloads') loadCameraFiles();
         if (tab === 'transfers') loadTransfers();
+        if (tab === 'files') loadFilesGallery();
         if (tab === 'settings') loadSettings();
     });
 });
@@ -387,6 +388,87 @@ async function validateFolder(type) {
         errorEl.style.color = 'var(--danger)';
     }
 }
+
+// --- Files Gallery ---
+
+async function loadFilesGallery() {
+    const container = document.getElementById('files-gallery');
+    try {
+        const data = await api('/files');
+        document.getElementById('gallery-photo-dir').textContent = data.photo_dir;
+        document.getElementById('gallery-video-dir').textContent = data.video_dir;
+
+        if (data.files.length === 0) {
+            container.innerHTML = '<p class="muted">Keine Dateien vorhanden. Lade zuerst Dateien von der Kamera herunter.</p>';
+            return;
+        }
+
+        container.innerHTML = '<div class="gallery-grid">' + data.files.map(f => {
+            const isImage = f.name.match(/\.(jpg|jpeg|png|gif|webp)$/i);
+            const isVideo = f.name.match(/\.(mov|mp4|avi|mkv)$/i);
+            const isRaw = f.name.match(/\.(orf|raw|cr2|nef|arw)$/i);
+
+            let previewHtml = '';
+            if (isImage) {
+                previewHtml = `<img src="${f.preview_url}" alt="${f.name}" loading="lazy">`;
+            } else if (isVideo) {
+                previewHtml = '🎬';
+            } else if (isRaw) {
+                previewHtml = '📷';
+            } else {
+                previewHtml = '📄';
+            }
+
+            return `
+                <div class="gallery-item">
+                    <div class="gallery-preview" ${isImage ? `onclick="openLightbox('${f.preview_url}', '${f.name}', 'image')"` : (isVideo ? `onclick="openLightbox('${f.preview_url}', '${f.name}', 'video')"` : '')} style="${isImage || isVideo ? 'cursor: pointer;' : ''}">
+                        ${previewHtml}
+                    </div>
+                    <div class="gallery-info">
+                        <div class="gallery-name" title="${f.name}">${f.name}</div>
+                        <div class="gallery-meta">
+                            <span>${formatBytes(f.size)}</span>
+                            <span class="file-badge ${f.type}">${f.type === 'photo' ? 'Foto' : 'Video'}</span>
+                        </div>
+                        <div class="gallery-actions">
+                            <a href="${f.download_url}" class="btn btn-small btn-secondary" download>⬇️</a>
+                            ${isImage || isVideo ? `<button class="btn btn-small btn-primary" onclick="openLightbox('${f.preview_url}', '${f.name}', '${isVideo ? 'video' : 'image'}')">👁️</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('') + '</div>';
+    } catch (e) {
+        container.innerHTML = `<p class="error-message">${e.message}</p>`;
+    }
+}
+
+function openLightbox(url, filename, type) {
+    const lightbox = document.getElementById('lightbox');
+    const media = document.getElementById('lightbox-media');
+    const caption = document.getElementById('lightbox-caption');
+
+    if (type === 'video') {
+        media.innerHTML = `<video controls autoplay style="max-width: 100%; max-height: 80vh;"><source src="${url}" type="video/mp4">Ihr Browser unterstützt kein Video-Tag.</video>`;
+    } else {
+        media.innerHTML = `<img src="${url}" alt="${filename}">`;
+    }
+    caption.textContent = filename;
+    lightbox.classList.add('active');
+}
+
+function closeLightbox() {
+    const lightbox = document.getElementById('lightbox');
+    const media = document.getElementById('lightbox-media');
+    media.innerHTML = '';
+    lightbox.classList.remove('active');
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeLightbox();
+});
+
+document.getElementById('btn-refresh-files-gallery').addEventListener('click', loadFilesGallery);
 
 // --- Initialize ---
 
