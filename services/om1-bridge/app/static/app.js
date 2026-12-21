@@ -89,7 +89,6 @@ function updateConnectionUI(camera) {
     const errorEl = document.getElementById('connection-error');
     const btnConnect = document.getElementById('btn-connect');
     const btnDisconnect = document.getElementById('btn-disconnect');
-    const btnPair = document.getElementById('btn-pair');
 
     statusEl.textContent = camera.status;
     statusEl.className = 'status-badge ' + camera.status;
@@ -106,20 +105,102 @@ function updateConnectionUI(camera) {
     const isConnected = camera.status === 'connected';
     btnConnect.disabled = isConnected;
     btnDisconnect.disabled = !isConnected;
-    btnPair.disabled = !isConnected || camera.paired;
 }
 
 function updateSystemUI(status) {
     const demoBadge = document.getElementById('demo-badge');
     const demoStatus = document.getElementById('demo-mode-status');
+    const pairingWizard = document.getElementById('pairing-wizard');
     if (status.demo_mode) {
         demoBadge.style.display = 'inline-block';
         if (demoStatus) demoStatus.textContent = '✅ Aktiv (simulierte Kamera)';
+        if (pairingWizard) pairingWizard.style.display = 'none';
     } else {
         demoBadge.style.display = 'none';
-        if (demoStatus) demoStatus.textContent = '❌ Deaktiviert';
+        if (demoStatus) demoStatus.textContent = '❌ Deaktiviert (echte Kamera)';
+        if (pairingWizard) pairingWizard.style.display = 'block';
     }
 }
+
+// --- USB Pairing Wizard ---
+
+let selectedPairingSlot = null;
+
+document.getElementById('btn-check-usb').addEventListener('click', async () => {
+    const result = document.getElementById('usb-devices-result');
+    result.innerHTML = '<span class="muted">Suche...</span>';
+    try {
+        const data = await api('/pairing/usb-devices');
+        if (data.count > 0) {
+            result.innerHTML = data.devices.map(d => `
+                <div class="usb-device-item">
+                    ✅ <strong>${d.product || 'OM Kamera'}</strong> (${d.manufacturer || ''}) — ${d.node}
+                </div>
+            `).join('');
+            document.getElementById('pairing-step-1').classList.add('completed');
+        } else {
+            result.innerHTML = `<p class="error-message">${data.hint || 'Keine Kamera gefunden.'}</p>`;
+        }
+    } catch (e) {
+        result.innerHTML = `<p class="error-message">${e.message}</p>`;
+    }
+});
+
+document.getElementById('btn-load-slots').addEventListener('click', async () => {
+    const container = document.getElementById('pairing-slots');
+    container.innerHTML = '<span class="muted">Lade Slots...</span>';
+    try {
+        const data = await api('/pairing/slots');
+        selectedPairingSlot = null;
+        document.getElementById('btn-do-pairing').disabled = true;
+
+        container.innerHTML = data.slots.map(s => `
+            <div class="slot-item ${s.occupied ? 'occupied' : ''}" data-slot="${s.slot}" onclick="selectSlot(${s.slot})">
+                <div class="slot-number">Slot ${s.slot}</div>
+                <div class="slot-info">${s.occupied ? `Belegt: ${s.name || 'Unbekannt'}` : '✅ Frei'}</div>
+            </div>
+        `).join('');
+        document.getElementById('pairing-step-2').classList.add('completed');
+    } catch (e) {
+        container.innerHTML = `<p class="error-message">${e.message}</p>`;
+    }
+});
+
+function selectSlot(slot) {
+    selectedPairingSlot = slot;
+    document.querySelectorAll('.slot-item').forEach(el => {
+        el.classList.toggle('selected', parseInt(el.dataset.slot) === slot);
+    });
+    document.getElementById('btn-do-pairing').disabled = false;
+}
+
+document.getElementById('btn-do-pairing').addEventListener('click', async () => {
+    if (!selectedPairingSlot) return;
+
+    const result = document.getElementById('pairing-result');
+    const btn = document.getElementById('btn-do-pairing');
+    btn.disabled = true;
+    btn.textContent = '⏳ Pairing läuft...';
+    result.innerHTML = '';
+
+    try {
+        const data = await api('/pairing/register', {
+            method: 'POST',
+            body: {
+                slot: selectedPairingSlot,
+                name: document.getElementById('pairing-name').value || 'om1-bridge',
+            }
+        });
+        result.innerHTML = '';
+        document.getElementById('pairing-success').style.display = 'block';
+        document.getElementById('pairing-step-3').classList.add('completed');
+        pollStatus();
+    } catch (e) {
+        result.innerHTML = `<p class="error-message">❌ ${e.message}</p>`;
+        btn.disabled = false;
+        btn.textContent = '🔗 Jetzt pairen';
+    }
+});
 
 // --- Connection actions ---
 
@@ -152,15 +233,6 @@ document.getElementById('btn-disconnect').addEventListener('click', async () => 
             body: { action: 'disconnect' }
         });
         pollStatus();
-    } catch (e) {
-        showError('connection-error', e.message);
-    }
-});
-
-document.getElementById('btn-pair').addEventListener('click', async () => {
-    try {
-        await api('/connection/pair', { method: 'POST' });
-        setTimeout(pollStatus, 1500);
     } catch (e) {
         showError('connection-error', e.message);
     }

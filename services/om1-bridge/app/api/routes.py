@@ -1,15 +1,18 @@
 import os
 import asyncio
 import mimetypes
+import socket
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from fastapi.responses import JSONResponse, FileResponse, Response
+from pydantic import BaseModel, Field
 
 from ..core.config import get_settings
 from ..core.state import StateManager
 from ..core.om1_client import Om1CameraClient
+from ..core.pairing import PairingService
 from ..models.schemas import (
     ConnectionRequest,
     ConnectionStatus,
@@ -29,12 +32,20 @@ router = APIRouter(prefix="/api", tags=["api"])
 # These will be initialized in main.py
 state_manager: Optional[StateManager] = None
 camera_client: Optional[Om1CameraClient] = None
+pairing_service: Optional[PairingService] = None
 
 
 def init_dependencies(state: StateManager, camera: Om1CameraClient) -> None:
-    global state_manager, camera_client
+    global state_manager, camera_client, pairing_service
     state_manager = state
     camera_client = camera
+    pairing_service = PairingService(state)
+
+
+def get_pairing() -> PairingService:
+    if pairing_service is None:
+        raise HTTPException(500, "Pairing service not initialized")
+    return pairing_service
 
 
 def get_state() -> StateManager:
@@ -431,3 +442,69 @@ async def download_file_endpoint(file_type: str, filename: str):
         raise HTTPException(404, "Datei nicht gefunden")
 
     return FileResponse(file_path, filename=filename, media_type="application/octet-stream")
+
+
+# --- USB Pairing ---
+
+class PairingRegisterRequest(BaseModel):
+    slot: int = Field(..., ge=1, le=4)
+    name: Optional[str] = None
+
+
+@router.get("/pairing/usb-devices")
+async def get_usb_devices():
+    """Liste der am USB-Bus gefundenen OM/Olympus Kameras."""
+    pairing = get_pairing()
+    devices = pairing.find_usb_cameras()
+    return {
+        "devices": devices,
+        "count": len(devices),
+        "hint": "Kamera per USB anschließen und 'Camera Control'/'PC-Verbindung' "
+                "auf dem Display auswählen" if not devices else None,
+    }
+
+
+@router.get("/pairing/slots")
+async def get_pairing_slots():
+    """Lese die 4 Pairing-Slots der per USB verbundenen Kamera aus."""
+    pairing = get_pairing()
+    try:
+        slots = pairing.get_slots()
+        return {"slots": slots}
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get("/pairing/host-info")
+async def get_host_info():
+    """Informationen über diesen Host (für Pairing relevant)."""
+    pairing = get_pairing()
+    settings = get_settings()
+    return {
+        "hostname": socket.gethostname(),
+        "pair_name": settings.OM1_PAIR_NAME,
+        "macs": pairing.get_host_macs(),
+        "demo_mode": settings.OM1_DEMO_MODE,
+    }
+
+
+@router.post("/pairing/register")
+async def register_pairing(request: PairingRegisterRequest):
+    """Registriere diesen Host in einem Pairing-Slot der Kamera (USB erforderlich)."""
+    pairing = get_pairing()
+    result = pairing.register(slot=request.slot, name=request.name)
+    if not result.get("success"):
+        raise HTTPException(400, result.get("error", "Pairing fehlgeschlagen"))
+    return result
+
+
+@router.delete("/pairing/slots/{slot}")
+async def clear_pairing_slot(slot: int):
+    """Lösche einen Pairing-Slot auf der Kamera."""
+    if not 1 <= slot <= 4:
+        raise HTTPException(400, "Slot muss 1..4 sein")
+    pairing = get_pairing()
+    result = pairing.clear_slot(slot)
+    if not result.get("success"):
+        raise HTTPException(400, result.get("error", "Löschen fehlgeschlagen"))
+    return result

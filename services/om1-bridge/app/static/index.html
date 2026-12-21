@@ -54,13 +54,65 @@
                     <button id="btn-discover" class="btn btn-secondary">🔍 Kamera suchen</button>
                     <button id="btn-connect" class="btn btn-primary">🔌 Verbinden</button>
                     <button id="btn-disconnect" class="btn btn-danger" disabled>⏏️ Trennen</button>
-                    <button id="btn-pair" class="btn btn-secondary" disabled>🔗 Pairing</button>
                 </div>
             </div>
 
             <div class="card" id="discovery-results" style="display:none">
                 <h3>Gefundene Kameras</h3>
                 <div id="discovery-list"></div>
+            </div>
+
+            <!-- USB Pairing Wizard (nur Produktiv-Modus) -->
+            <div class="card" id="pairing-wizard" style="display:none">
+                <h3>🔗 USB-Pairing (einmalig)</h3>
+                <p class="muted" style="margin-bottom: 1rem;">
+                    Für die erstmalige Verbindung muss die Kamera einmal per <strong>USB-Kabel</strong>
+                    an dieses NAS angeschlossen und gepairt werden. Danach funktioniert die
+                    Verbindung über WLAN (PC Connection).
+                </p>
+
+                <div class="pairing-steps">
+                    <div class="pairing-step" id="pairing-step-1">
+                        <span class="step-number">1</span>
+                        <div class="step-content">
+                            <strong>Kamera per USB anschließen</strong>
+                            <p class="muted">Verbinde die OM-1 per USB-Kabel mit dem NAS und wähle auf dem Kamera-Display <em>„Camera Control“</em> bzw. <em>„PC-Verbindung“</em>.</p>
+                            <button id="btn-check-usb" class="btn btn-small btn-secondary">🔍 USB-Kamera suchen</button>
+                            <div id="usb-devices-result" style="margin-top: 0.5rem;"></div>
+                        </div>
+                    </div>
+
+                    <div class="pairing-step" id="pairing-step-2">
+                        <span class="step-number">2</span>
+                        <div class="step-content">
+                            <strong>Pairing-Slot wählen</strong>
+                            <p class="muted">Die Kamera kann bis zu 4 Computer speichern. Wähle einen freien Slot:</p>
+                            <div class="button-group" style="margin-bottom: 0.5rem;">
+                                <button id="btn-load-slots" class="btn btn-small btn-secondary">📖 Slots auslesen</button>
+                            </div>
+                            <div id="pairing-slots" class="slots-grid"></div>
+                        </div>
+                    </div>
+
+                    <div class="pairing-step" id="pairing-step-3">
+                        <span class="step-number">3</span>
+                        <div class="step-content">
+                            <strong>Pairing durchführen</strong>
+                            <div class="form-group" style="max-width: 300px;">
+                                <label for="pairing-name">Computername (sichtbar an der Kamera):</label>
+                                <input type="text" id="pairing-name" value="om1-bridge" maxlength="15">
+                            </div>
+                            <button id="btn-do-pairing" class="btn btn-primary" disabled>🔗 Jetzt pairen</button>
+                            <div id="pairing-result" style="margin-top: 0.5rem;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="pairing-success" class="success-message" style="display:none; margin-top: 1rem;">
+                    ✅ <strong>Pairing erfolgreich!</strong> Du kannst jetzt das USB-Kabel abziehen,
+                    die Kamera in den PC-Connection-Modus versetzen (WLAN) und oben auf
+                    <em>„Verbinden“</em> klicken.
+                </div>
             </div>
         </section>
 
