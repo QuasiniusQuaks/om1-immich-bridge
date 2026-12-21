@@ -436,6 +436,110 @@ footer a:hover {
     align-items: center;
 }
 
+/* Pairing Wizard */
+.pairing-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.pairing-step {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem;
+    background: var(--bg);
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+}
+
+.pairing-step.completed {
+    border-color: var(--success);
+    background: #f0fdf4;
+}
+
+.step-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    background: var(--primary);
+    color: white;
+    border-radius: 50%;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.pairing-step.completed .step-number {
+    background: var(--success);
+}
+
+.step-content {
+    flex: 1;
+}
+
+.step-content p {
+    margin: 0.25rem 0 0.75rem;
+    font-size: 0.9rem;
+}
+
+.slots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.5rem;
+}
+
+.slot-item {
+    padding: 0.75rem;
+    border: 2px solid var(--border);
+    border-radius: 0.375rem;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+}
+
+.slot-item:hover {
+    border-color: var(--primary);
+}
+
+.slot-item.selected {
+    border-color: var(--primary);
+    background: #eff6ff;
+}
+
+.slot-item.occupied {
+    background: #fef3c7;
+    border-color: var(--warning);
+}
+
+.slot-item .slot-number {
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.slot-item .slot-info {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+}
+
+.success-message {
+    background: #dcfce7;
+    color: var(--success);
+    padding: 1rem;
+    border-radius: 0.375rem;
+    font-size: 0.9rem;
+}
+
+.usb-device-item {
+    padding: 0.5rem 0.75rem;
+    background: #dcfce7;
+    border-radius: 0.375rem;
+    margin-top: 0.25rem;
+    font-size: 0.85rem;
+}
+
 /* File Gallery */
 .gallery-grid {
     display: grid;

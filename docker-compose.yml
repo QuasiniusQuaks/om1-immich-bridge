@@ -1,10 +1,10 @@
-# OM-1 Immich Bridge — Produktiv-Deployment
+# OM-1 Immich Bridge — Produktiv-Deployment (UGREEN DXP 2800 / UGOS Pro)
 #
-# WICHTIG: Für den Produktivbetrieb mit echter OM-1:
-#   1. OM1_DEMO_MODE=false setzen (in .env oder environment)
-#   2. network_mode: host ist ERFORDERLICH für mDNS/SSDP/PTP-IP Events
-#   3. Einmalige USB-Kopplung: docker compose run --rm om1-bridge python3 -m omtether pair --slot 1
-#   4. Kamera-IP als DHCP-Reservation oder feste IP konfigurieren
+# Produktivbetrieb mit echter OM-1:
+#   1. OM1_DEMO_MODE=false setzen (in .env)
+#   2. OM1_HOST auf die IP der Kamera im WLAN setzen
+#   3. network_mode: host ist ERFORDERLICH für mDNS/SSDP/PTP-IP
+#   4. USB-Pairing erfolgt direkt über das Webinterface (Verbindung → Pairing)
 #
 # Verwendung: docker compose up -d --build
 
@@ -14,9 +14,13 @@ services:
     container_name: om1-bridge
     env_file: .env
     network_mode: host
-    # USB-Zugriff für Pairing (einmalig erforderlich)
+    # USB-Zugriff für Kamera-Pairing über das Webinterface.
+    # Erforderlich für das einmalige Pairing (Kamera per USB anschließen).
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    # Alternativ nur das spezifische Gerät freigeben (sicherer):
     # devices:
-    #   - /dev/bus/usb:/dev/bus/usb
+    #   - /dev/bus/usb/001/003:/dev/bus/usb/001/003
     volumes:
       - /data/om1:/data/om1
       - om1-state:/state
